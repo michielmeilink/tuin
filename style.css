@@ -1,0 +1,347 @@
+/* Tuin: de 3D-tuin vult het scherm, de rest zweeft erboven. */
+:root {
+  --inkt:#10231a; --zacht:#5a6b61; --blad:#1c7a48; --diepgroen:#0f3d28; --zon:#ffd02e; --let:#a8340f;
+  --vlak:#f1f5ef; --lijn:#e3eae2; --lucht:#dfe9dc;
+  --rond:22px; --rand:16px; --breed:312px;
+}
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+html,body { height:100%; margin:0; overflow:hidden }
+body { color:var(--inkt); background:var(--lucht); font:17px/1.45 Figtree,system-ui,sans-serif; transition:background .4s; -webkit-tap-highlight-color:transparent }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:32px; line-height:1.08; font-weight:750; letter-spacing:-.025em; text-wrap:balance }
+h2 { font-size:19px; font-weight:700; letter-spacing:-.01em; margin:30px 0 12px }
+p + p { margin-top:8px }
+a { color:inherit }
+button,input,select,textarea { font:inherit; color:inherit }
+button { border:0; background:none; padding:0; cursor:pointer }
+:focus-visible { outline:3px solid #1667d9; outline-offset:2px }
+main:focus-visible { outline:none }
+.zacht { color:var(--zacht) }
+
+#toneel { position:fixed; inset:0; touch-action:none }
+#toneel canvas { display:block; outline:none; cursor:grab }
+#toneel canvas:active { cursor:grabbing }
+#tekens { position:absolute; width:0; height:0; overflow:hidden }
+.plat #tekens { position:fixed; inset:20px calc(var(--breed) + 40px) 130px 20px; width:auto; height:auto }
+.plat #tekens > div { position:absolute; inset:0 }
+.plat #tekens .uit { visibility:hidden }
+.plat #tekens .uit pattern { visibility:visible }
+.plat #tekens .uit .plek use { display:none }
+.plat #tekens > div > svg { width:100%; height:100% }
+
+/* Labels in de tuin */
+.labels { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.label3d { position:absolute; left:0; top:0; display:flex; align-items:center; gap:7px; min-height:34px; padding:0 13px; border-radius:99px; background:#fffffff2; font-size:15px; font-weight:600; white-space:nowrap; pointer-events:auto; box-shadow:0 3px 12px #10231a2b; transition:background .15s,color .15s,opacity .2s }
+.label3d b { display:grid; place-items:center; min-width:22px; height:22px; margin-right:-6px; border-radius:99px; background:var(--zon); font-size:14px; font-weight:750 }
+.label3d.aan { background:var(--diepgroen); color:#fff; z-index:2 }
+.label3d.aan b { color:var(--inkt) }
+.label3d.taak3d:not(.aan) { min-height:0; padding:0; background:none; box-shadow:none }
+.label3d.taak3d:not(.aan)::before { content:""; position:absolute; inset:-9px }
+.label3d:not(.aan) span,.label3d:not(.taak3d,.aan) { display:none }
+.label3d:not(.aan) b { min-width:26px; height:26px; margin:0; border:2px solid #fff; box-shadow:0 2px 8px #10231a59 }
+.label3d.stil,.label3d.weg { opacity:0; visibility:hidden }
+
+/* Zwevende bediening */
+.zicht { position:fixed; z-index:2; left:var(--rand); top:calc(var(--rand) + env(safe-area-inset-top)); display:flex; gap:8px }
+.zicht button { min-height:44px; padding:0 18px; border-radius:99px; background:#fff; font-size:15px; font-weight:650; box-shadow:0 4px 18px #10231a1f }
+#avondknop,#bovenknop { min-width:44px; padding:0; display:grid; place-items:center }
+#avondknop svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linejoin:round }
+.zicht button[aria-pressed=true] { background:var(--diepgroen); color:#fff }
+.kanten { display:flex; padding:4px; border-radius:99px; background:#fff; box-shadow:0 4px 18px #10231a1f }
+.kanten button { min-height:36px; padding:0 15px; box-shadow:none }
+.kanten b { display:inline-grid; place-items:center; min-width:20px; height:20px; margin:0 -5px 0 3px; border-radius:99px; background:var(--zon); color:var(--inkt); font-size:13px }
+.tijd { position:fixed; z-index:2; left:var(--rand); right:calc(var(--breed) + var(--rand)*2); bottom:var(--rand); max-width:820px; margin:auto; padding:14px 22px 12px; border-radius:var(--rond); background:#fff; box-shadow:0 10px 40px #10231a24 }
+.spoor { position:relative; height:62px }
+.maanden { position:absolute; inset:0; display:grid; grid-template-columns:repeat(12,1fr); gap:3px }
+.maanden span { display:flex; flex-direction:column; justify-content:flex-end; gap:5px; text-align:center; font-size:14px; font-weight:600; color:var(--zacht) }
+.maanden i { display:block; border-radius:5px; background:#d5e3d3; transition:background .2s }
+.maanden .hier { color:var(--inkt) }
+.maanden .hier i { background:var(--blad) }
+.nu { position:absolute; top:0; bottom:24px; width:0; border-left:2px dashed #10231a80 }
+#schuif { position:absolute; inset:0 0 auto; width:100%; height:62px; margin:0; appearance:none; -webkit-appearance:none; background:none; cursor:ew-resize; touch-action:none }
+#schuif::-webkit-slider-runnable-track { height:62px; background:none }
+#schuif::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:44px; margin-top:-2px; border-radius:99px; background:var(--zon); border:3px solid var(--inkt) }
+#schuif::-moz-range-track { height:62px; background:none }
+#schuif::-moz-range-thumb { width:9px; height:38px; border-radius:99px; background:var(--zon); border:3px solid var(--inkt); transform:translateY(-10px) }
+
+/* Paneel */
+.paneel { position:fixed; z-index:3; top:var(--rand); right:var(--rand); bottom:var(--rand); width:var(--breed); display:flex; flex-direction:column; background:#fff; border-radius:var(--rond); box-shadow:0 10px 50px #10231a2b; overflow:hidden }
+.greep { display:none }
+nav { flex:none; display:grid; grid-template-columns:repeat(3,1fr); margin:16px 16px 0; padding:4px; border-radius:99px; background:var(--vlak) }
+nav a { display:grid; place-items:center; min-height:44px; border-radius:99px; font-weight:650; font-size:16px; text-decoration:none; color:var(--zacht) }
+nav a[aria-current] { background:#fff; color:var(--inkt); box-shadow:0 2px 8px #10231a1c }
+main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:26px 22px 28px; outline:none; overflow-wrap:anywhere; scrollbar-width:thin; scrollbar-color:#c9d5c9 transparent }
+.weer { color:var(--zacht); margin:6px 0 20px }
+
+.pil { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 20px; border-radius:99px; background:var(--vlak); font-weight:650; font-size:16px; text-decoration:none; transition:background .15s }
+.pil:hover { background:#e4ece2 }
+.pil.vol { background:var(--diepgroen); color:#fff }
+.pil.vol:hover { background:#175237 }
+.taken { list-style:none; margin:0; padding:0; display:grid; gap:4px }
+.taak { border-radius:20px; transition:background .15s }
+.taak .balk { display:flex; align-items:center }
+.taak:has([aria-expanded=true]) { background:var(--vlak) }
+.titel { flex:1; min-width:0; display:flex; align-items:center; gap:13px; padding:9px; text-align:left; border-radius:20px }
+.titel b { display:block; font-size:17px; line-height:1.25; font-weight:650 }
+.wanneer { display:block; margin-top:2px; font-size:15px; color:var(--zacht) }
+.vink { flex:none; width:52px; height:56px; display:grid; place-items:center }
+.vink i { width:30px; height:30px; border:2.5px solid #a9bbae; border-radius:50%; display:grid; place-items:center; transition:.15s }
+.vink:hover i { border-color:var(--blad); background:#dcefdf }
+.vink i::before { content:""; width:7px; height:13px; margin-top:-3px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:rotate(45deg); opacity:0 }
+.vink:hover i::before { border-color:var(--blad); opacity:1 }
+.vink[aria-pressed=true] i { background:var(--blad); border-color:var(--blad) }
+.vink[aria-pressed=true] i::before { border-color:#fff; opacity:1 }
+.klaar .titel b { color:var(--zacht); text-decoration:line-through }
+.uitleg { padding:2px 16px 16px; animation:open .2s ease-out }
+@keyframes open { from { opacity:0; transform:translateY(-6px) } }
+.gaat { animation:gaat .26s ease-in forwards }
+@keyframes gaat { to { opacity:0; transform:translateX(40px) } }
+.bron { margin-top:10px; font-size:15px; color:var(--zacht) }
+.bron a { display:inline-block; padding:6px 0; margin-left:6px; text-underline-offset:3px }
+.let { margin:14px 0; padding:14px 16px; border-radius:18px; background:#fde6dc; color:#7e270b; font-weight:550 }
+.tekst { min-height:44px; padding:0 9px; font-weight:650; font-size:16px; color:var(--blad) }
+.tekst:hover { text-decoration:underline; text-underline-offset:4px }
+.daarna { list-style:none; margin:0; padding:0 }
+.daarna li { display:flex; justify-content:space-between; gap:14px; padding:8px 0; color:var(--zacht); font-size:16px }
+.daarna span { color:var(--inkt) }
+.daarna time { flex:none }
+.onder { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px }
+.rustig { padding:26px 20px; border-radius:22px; background:#e2f0e0; font-size:19px; font-weight:600; color:var(--diepgroen) }
+
+.kop { display:flex; align-items:flex-start; justify-content:space-between; gap:12px }
+.rondknop { flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; background:var(--vlak); text-decoration:none }
+.rondknop:hover { background:#e4ece2 }
+.rondknop svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round }
+
+/* Planten */
+.portret { display:block; flex:none; width:50px; height:50px; background:#e6f0e2; border-radius:50% }
+.portret.ding { padding:12px; fill:none; stroke:var(--diepgroen); stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.tegels { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.tegel { position:relative; display:flex; flex-direction:column; min-height:176px; padding:12px 14px 14px; border-radius:22px; background:var(--vlak); text-decoration:none; transition:background .15s }
+.tegel:hover { background:#e2eddf }
+.tegel .portret { width:92px; height:92px; margin:0 auto 10px; background:none; transition:transform .25s cubic-bezier(.3,1.4,.5,1) }
+.tegel:hover .portret { transform:scale(1.12) }
+.tegel b { font-size:16px; line-height:1.2; font-weight:650 }
+.tegel .zacht { font-size:15px; line-height:1.3; margin-top:3px }
+.stip { position:absolute; top:12px; right:12px; padding:2px 9px; border-radius:99px; background:#fff; font-size:14px; font-weight:600; color:var(--zacht) }
+.filters { display:flex; gap:6px; margin:10px 0 16px }
+.filters button { min-height:44px; padding:0 17px; border-radius:99px; background:var(--vlak); font-weight:600; font-size:16px }
+.filters [aria-pressed=true] { background:var(--diepgroen); color:#fff }
+.held { display:grid; place-items:center; margin:14px 0 18px; padding:14px; border-radius:24px; background:#e2efde }
+.held .portret { width:168px; height:168px; background:none }
+.jaarstrook { display:grid; grid-template-columns:repeat(12,1fr); gap:3px; margin-top:4px }
+.jaarstrook button { display:grid; gap:5px; justify-items:stretch; min-height:44px; align-content:end; font-size:14px; font-weight:600; color:var(--zacht); text-align:center }
+.jaarstrook i { height:14px; border-radius:5px; background:var(--lijn) }
+.jaarstrook .wel i { background:var(--blad) }
+.jaarstrook .wel { color:var(--inkt) }
+.jaarstrook .wel:hover i { background:var(--zon) }
+details { border-radius:18px; background:var(--vlak); margin-bottom:6px }
+summary { display:flex; align-items:center; justify-content:space-between; min-height:52px; padding:0 16px; font-weight:650; cursor:pointer; list-style:none; border-radius:18px }
+summary::-webkit-details-marker { display:none }
+summary::after { content:""; width:8px; height:8px; border:solid var(--zacht); border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-3px,-3px); transition:transform .2s }
+details[open] summary::after { transform:rotate(225deg) translate(-3px,-3px) }
+details > div { padding:0 16px 16px }
+.keuze { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.keuze [aria-pressed=true] { background:var(--diepgroen); color:#fff }
+.notitie { padding:14px 16px; margin-bottom:6px; border-radius:18px; background:var(--vlak) }
+.notitie p { white-space:pre-wrap }
+.notitie .zacht { font-size:15px }
+.notitie .tekst { padding:0; margin-left:10px; font-size:15px }
+form { margin:16px 0 22px }
+label { display:block; font-size:15px; font-weight:600; margin-bottom:14px }
+input:not([type=range]),select,textarea { display:block; width:100%; min-height:50px; margin-top:5px; padding:11px 16px; border:1.5px solid transparent; border-radius:16px; background:var(--vlak); font-size:17px; font-weight:400 }
+input:focus,select:focus,textarea:focus { border-color:var(--blad) }
+input::placeholder { color:var(--zacht); opacity:1 }
+textarea { min-height:96px; resize:vertical }
+#zoek { margin-top:16px }
+
+#melding { position:fixed; z-index:6; right:var(--rand); bottom:calc(var(--rand) + 14px); width:var(--breed); padding:0 16px; pointer-events:none; display:flex; justify-content:center }
+#melding > div { display:flex; align-items:center; gap:18px; min-height:50px; padding:0 20px; border-radius:99px; background:var(--inkt); color:#fff; font-size:16px; pointer-events:auto; animation:open .2s ease-out }
+#melding button { min-height:44px; color:var(--zon); font-weight:700 }
+
+/* Compact paneel: niet hoger dan de inhoud, zodat de tuin de ruimte krijgt */
+.paneel { bottom:auto; max-height:calc(100% - var(--rand)*2) }
+nav { margin:12px 12px 0; padding:3px }
+nav a { min-height:36px; font-size:15px }
+main { padding:18px 16px 16px; font-size:15px }
+h1 { font-size:22px }
+h2 { font-size:15px; margin:20px 0 6px }
+.weer { margin:3px 0 14px; font-size:14px }
+.portret { width:36px; height:36px }
+.portret.ding { padding:9px }
+.pil { min-height:38px; padding:0 15px; font-size:14px }
+.taken { gap:0 }
+.taak,.titel { border-radius:14px }
+.titel { display:block; padding:7px 8px 7px 2px }
+.vink { width:36px; height:38px; place-items:center start }
+.taak:not(.klaar):hover { background:none }
+.taak:has([aria-expanded=true]) { background:none }
+.taak:not(:has(.vink)) .titel { padding-left:0 }
+.moment + .taken + .taken { margin-top:12px }
+.moment { margin:14px 0 2px; font-size:13.5px; font-weight:600; color:var(--zacht) }
+.weer + .moment { margin-top:0 }
+.taken + .moment { margin-top:16px }
+.titel b { font-size:15px }
+.wanneer { margin-top:0; font-size:13.5px }
+.vink i { width:24px; height:24px; border-width:2px }
+.vink i::before { width:5px; height:10px }
+.uitleg { padding:0 0 14px 38px }
+.taak:not(:has(.vink)) .uitleg { padding-left:0 }
+main h2 + p + p { margin-top:4px }
+.bron { margin-top:6px; font-size:13.5px }
+.let { margin:10px 0; padding:10px 12px; border-radius:12px; font-weight:500 }
+.tekst { min-height:38px; padding:0; font-size:14px }
+.daarna { margin-top:10px; padding-top:12px; border-top:1px solid var(--lijn); color:var(--zacht); font-size:14px }
+.onder { gap:0 18px; margin-top:4px }
+.onder a { display:flex; align-items:center; min-height:38px; font-size:14px; font-weight:650; color:var(--blad); text-decoration:none }
+.onder a:hover { text-decoration:underline; text-underline-offset:4px }
+.rustig { padding:16px; border-radius:16px; font-size:15px }
+.kop { align-items:center }
+.kop > div { flex:1; min-width:0 }
+.kop + details { margin-top:10px }
+.kop > .portret { width:52px; height:52px }
+.rondknop { width:38px; height:38px }
+.rondknop svg { width:15px; height:15px }
+.tegels { grid-template-columns:minmax(0,1fr); gap:0 }
+.tegel { flex-direction:row; align-items:center; gap:11px; min-height:48px; padding:6px; border-radius:14px; background:none }
+.tegel:hover { background:var(--vlak) }
+.tegel .portret { width:36px; height:36px; margin:0; background:#e6f0e2 }
+.tegel > span:not(.stip) { flex:1; min-width:0 }
+.tegel b { display:block; font-size:15px }
+.tegel .zacht { display:block; margin:0; font-size:13.5px }
+.stip { position:static; background:var(--vlak); font-size:13px }
+.filters { gap:5px; margin:8px 0 10px }
+.filters button { min-height:36px; padding:0 13px; font-size:14px }
+.jaarstrook button { font-size:12.5px }
+.jaarstrook i { height:10px }
+details,summary { border-radius:12px }
+summary { min-height:42px; padding:0 13px }
+details { margin-bottom:4px }
+details > div { padding:0 13px 13px }
+.notitie { padding:10px 13px; border-radius:12px }
+.eerder { list-style:none; margin:6px 0 0; padding:0 }
+.eerder li { padding:9px 0; border-bottom:1px solid var(--lijn) }
+.eerder li:last-child { border:0 }
+.eerder b { display:block; font-weight:600; white-space:pre-wrap }
+.eerder span { font-size:13.5px; color:var(--zacht) }
+.eerder p { margin-top:3px; font-size:14px }
+.eerder .tekst { min-height:32px; font-size:13.5px }
+form { margin:8px 0 0 }
+label { font-size:14px; margin-bottom:10px }
+input:not([type=range]),select,textarea { min-height:42px; padding:8px 13px; border-radius:12px; font-size:16px }
+details :is(input,select,textarea) { background:#fff!important }
+#zoek { margin-top:12px }
+#melding > div { min-height:44px; font-size:14px }
+
+/* Tijdbalk: een regel, de datum staat in het paneel */
+.tijd { max-width:560px; padding:7px 16px 6px; border-radius:18px }
+#vandaag { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); min-height:36px; padding:0 16px; border-radius:99px; background:var(--diepgroen); color:#fff; font-size:14px; font-weight:650; white-space:nowrap; box-shadow:0 4px 18px #10231a33 }
+.spoor,#schuif { height:40px }
+.maanden span { font-size:12.5px; gap:2px }
+.maanden i { max-height:16px }
+#schuif::-webkit-slider-runnable-track { height:40px }
+#schuif::-webkit-slider-thumb { height:26px; margin-top:-3px; border-width:2.5px }
+#schuif::-moz-range-thumb { height:21px; transform:translateY(-9px) }
+.nu { bottom:19px }
+
+/* Plantfoto's en doorklikken */
+img.portret { object-fit:cover }
+.foto { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; margin:12px 0; background:var(--vlak) }
+.herken { font-size:16px; text-wrap:pretty }
+.feiten { margin:12px 0 0 }
+.feiten div { display:flex; justify-content:space-between; gap:16px; padding:7px 0; border-bottom:1px solid var(--lijn) }
+.feiten div:last-child { border:0 }
+.feiten dt { flex:none; color:var(--zacht) }
+.feiten dd { margin:0; text-align:right; font-weight:550 }
+.feiten a { color:var(--blad); font-weight:650; text-decoration:none }
+.feiten a:hover { text-decoration:underline; text-underline-offset:4px }
+.plantrij { display:flex; flex-wrap:wrap; gap:4px 14px; margin:8px 0 }
+.plantrij a { display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; font-weight:650; text-decoration:none }
+.plantrij a:hover span { text-decoration:underline; text-underline-offset:4px }
+.bloeirij { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 6px; margin:8px 0 }
+.bloeirij a { display:grid; justify-items:center; gap:3px; font-size:12.5px; font-weight:600; text-decoration:none; text-align:center; hyphens:auto }
+.bloeirij .portret { width:52px; height:52px }
+.bloeirij a:hover span { text-decoration:underline; text-underline-offset:3px }
+.galerij { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 10px }
+.galerij .tegel { position:relative; display:block; padding:0; background:none }
+.galerij .tegel:hover b { text-decoration:underline; text-underline-offset:3px }
+.galerij .portret { width:100%; height:auto; aspect-ratio:1; border-radius:14px; margin-bottom:6px }
+.galerij .tegel:hover .portret { transform:none }
+.galerij .stip { position:absolute; top:8px; right:8px; background:#fff }
+.tegels.ruim .tegel { align-items:flex-start; padding:6px 0 }
+.tegels.ruim .portret { width:56px; height:56px; border-radius:12px }
+.jaarstrook { grid-template-columns:44px repeat(12,1fr); align-items:end }
+.jaarstrook > span { font-size:13px; font-weight:600; color:var(--zacht); line-height:10px }
+.jaarstrook.werk > span { padding-bottom:21px }
+.jaarstrook.bloei button { min-height:24px }
+.jaarstrook.werk { margin-top:0 }
+.jaarstrook.werk button { min-height:36px }
+.jaarstrook.bloei .wel i { background:#dd7ba3 }
+
+/* Het hele jaar: een regel per maand */
+.maandlijst section { border-top:1px solid var(--lijn) }
+.maandlijst .open { border-color:transparent; margin:4px -8px; padding:0 8px 8px; border-radius:14px; background:var(--vlak) }
+.maandlijst .open + section { border-color:transparent }
+.maandknop { display:grid; grid-template-columns:88px 1fr; gap:10px; align-items:baseline; width:100%; min-height:44px; padding:11px 0; text-align:left }
+.maandknop b { font-size:15px; font-weight:700 }
+.maandknop span { font-size:14px; line-height:1.35; color:var(--zacht) }
+.maandknop:hover b { text-decoration:underline; text-underline-offset:4px }
+.maandin .zacht { margin-top:8px; font-size:14px }
+.plantnaam { position:absolute; left:0; top:0; min-height:28px; padding:0 11px; border-radius:99px; background:#fff; font-size:13.5px; font-weight:650; white-space:nowrap; pointer-events:auto; box-shadow:0 2px 10px #10231a33 }
+.plantnaam::before { content:""; position:absolute; inset:-6px 0 }
+.plantnaam.aan { background:var(--zon) }
+.plantnaam.weg { opacity:0; visibility:hidden }
+
+@media(max-width:1100px) { :root { --breed:300px } }
+@media(max-width:819.98px) {
+  :root { --rand:12px; --hoogte:52vh; --hoogte:52svh }
+  .paneel { max-height:none; top:auto; left:0; right:0; bottom:0; width:auto; height:var(--hoogte); border-radius:var(--rond) var(--rond) 0 0; transition:height .32s cubic-bezier(.2,.8,.2,1); padding-bottom:env(safe-area-inset-bottom) }
+  .paneel.sleept { transition:none }
+  .greep { flex:none; display:grid; place-items:center; height:26px; touch-action:none; cursor:ns-resize }
+  .greep::before { content:""; width:44px; height:5px; border-radius:9px; background:#c3cfc4 }
+  nav { margin:0 16px; touch-action:none }
+  nav a { min-height:42px }
+  main { padding:14px 16px 24px; font-size:16px }
+  h1 { font-size:24px }
+  .titel b,.tegel b { font-size:16px }
+  .wanneer,.tegel .zacht,.bron,.eerder span { font-size:14px }
+  .pil,.tekst,.onder a,.rondknop,.filters button,summary,input:not([type=range]),select { min-height:44px }
+  .rondknop,.vink { width:44px }
+  .tijd { left:10px; right:10px; bottom:calc(var(--hoogte) + 10px); padding:8px 14px 8px; border-radius:22px; transition:bottom .32s cubic-bezier(.2,.8,.2,1),opacity .2s }
+  .sleept ~ .tijd { transition:none }
+  .vink { height:44px }
+  .spoor,#schuif { height:44px }
+  #schuif::-webkit-slider-runnable-track { height:44px }
+  #schuif::-webkit-slider-thumb { height:29px }
+  body[data-paneel=hoog] :is(.tijd,.zicht) { opacity:0; visibility:hidden }
+  .zicht button { min-height:44px; padding:0 15px }
+  .kanten { padding:0 }
+  .kanten button { display:flex; align-items:center; white-space:nowrap }
+  .label3d { min-height:30px; padding:0 11px; font-size:14px }
+  #melding { left:0; right:0; width:auto; bottom:calc(14px + env(safe-area-inset-bottom)) }
+  .plat #tekens { inset:66px 10px calc(52vh + 110px) }
+}
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } }
+
+/* Op slot */
+.dicht :is(.tijd,.zicht,nav,.greep) { display:none }
+.dicht .paneel { inset:0; margin:auto; width:min(340px,calc(100% - 32px)); height:fit-content; max-height:calc(100% - 32px); border-radius:var(--rond) }
+.dicht main { padding:24px 22px }
+.dicht form { margin-top:16px }
+.vakje { display:flex; align-items:center; gap:10px; min-height:44px }
+.vakje input:not([type=range]) { width:22px; min-height:22px; height:22px; margin:0; accent-color:var(--blad) }
+.paneel[data-let] nav a:first-child::after { content:"!"; position:absolute; margin-left:74px; width:18px; height:18px; border-radius:50%; background:var(--let); color:#fff; font-size:13px; line-height:18px; text-align:center }
+
+/* De kleuren van de planten staan in prive/planten.css */
+#tekens text { font:700 22px Figtree,system-ui,sans-serif; text-anchor:middle; dominant-baseline:central; fill:var(--inkt); stroke:#f7fbf1; stroke-width:5px; paint-order:stroke; stroke-linejoin:round }
+#tekens .donker { fill:#fff; stroke:#334c42 }
+#tekens :is(.kabel,.rand) { visibility:hidden }
+.tref { fill:transparent; stroke:transparent }
+.plek { cursor:pointer }
+.merk circle { fill:var(--zon); stroke:var(--inkt); stroke-width:3.5 }
+
+/* Alle plekken */
+.plekken { list-style:none; margin:14px 0 0; padding:0 }
+.plekken a { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:46px; border-bottom:1px solid var(--lijn); text-decoration:none }
+.plekken a:hover b { text-decoration:underline; text-underline-offset:4px }

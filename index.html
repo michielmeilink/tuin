@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'sha256-uK4zryD9Tb4+qQMzkueHFNeynDEimM5LLvJLSA0iARs='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://api.open-meteo.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#dfe9dc">
+<title>Tuin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/controls/OrbitControls.js":"./vendor/OrbitControls.js","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js"}}</script>
+</head>
+<body>
+<div id="toneel"></div>
+<div id="tekens" aria-hidden="true" inert></div>
+<div class="zicht" id="zicht">
+<div class="kanten" id="kanten" role="group" aria-label="Kant van het huis" hidden><button data-kant="achter" aria-pressed="true">Achter</button><button data-kant="voor" aria-pressed="false">Voor</button></div>
+<button id="bovenknop" hidden>2D</button><button id="avondknop" aria-pressed="false" aria-label="Avond" title="Avond" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button>
+</div>
+<section class="tijd" id="tijd" aria-label="Tijd van het jaar">
+<button id="vandaag" hidden>Terug naar vandaag</button>
+<div class="spoor"><div class="maanden" id="maanden" aria-hidden="true"></div><i class="nu" id="numerk" aria-hidden="true"></i><input id="schuif" type="range" min="1" max="365" step="1" aria-label="Kies een dag in het jaar"></div>
+</section>
+<div class="paneel" id="paneel">
+<button class="greep" id="greep" aria-label="Paneel groter of kleiner maken"></button>
+<nav aria-label="Hoofdmenu"><a href="#/">Tuin</a><a href="#/planten">Planten</a><a href="#/jaar">Jaar</a></nav>
+<main id="scherm" tabindex="-1"><p>Tuin laden…</p></main>
+</div>
+<div id="melding" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
