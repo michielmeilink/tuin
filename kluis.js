@@ -13,7 +13,7 @@ const idb = (doe, modus = 'readonly') => new Promise((ja, nee) => {
   o.onsuccess = () => { const t = o.result.transaction('sleutel', modus), r = doe(t.objectStore('sleutel')); t.oncomplete = () => { o.result.close(); ja(r.result); }; t.onerror = t.onabort = () => { o.result.close(); nee(t.error); }; };
 });
 
-export function maakKluis({ api, eigenaar, repo }, { opWijziging, opStatus, winkel = localStorage } = {}) {
+export function maakKluis({ api, eigenaar, repo }, { opWijziging, opStatus, opNieuw, winkel = localStorage } = {}) {
   let sleutel = null, token = '', kaart = {}, zout, rondes, bezig = null, nogEens = false, timer = 0, tuinGezien = false;
   const status = { soort: 'rust', wacht: false, laatst: null };
   const meld = (o) => { Object.assign(status, o); opStatus?.(status); };
@@ -147,7 +147,7 @@ export function maakKluis({ api, eigenaar, repo }, { opWijziging, opStatus, wink
       if (gelijk(klaar, kaart)) { schrijf({ wacht: false }); meld({ soort: 'rust', wacht: false, laatst: new Date() }); } else nogEens = true;
       // Nieuwe tuingegevens gelden vanaf de volgende keer openen
       const t = tuinGezien ? null : await haal('tuin.enc'); tuinGezien = true;
-      if (t && t.sha !== lees().tuinSha) { await ontsleutel(sleutel, 'tuin', t.blob); schrijf({ tuin: t.blob, tuinSha: t.sha }); }
+      if (t && t.sha !== lees().tuinSha) { await ontsleutel(sleutel, 'tuin', t.blob); schrijf({ tuin: t.blob, tuinSha: t.sha }); opNieuw?.(); }
     } catch (e) { meld({ soort: e.soort || 'storing', tekst: e.message }); }
   }
 

@@ -32,21 +32,24 @@ function pasAan(regels) {
   try { localStorage.setItem(SLEUTEL, JSON.stringify(kaart)); return true; } catch { meld('Bewaren lukt niet. Deze browser heeft geen ruimte of staat bewaren niet toe.'); return false; }
 }
 // Wijzigingen van een ander apparaat of tabblad tonen, maar niet terwijl je iets invult.
-let uitgesteld = false;
+let uitgesteld = false, invul = null;
+const vultIn = () => document.activeElement?.matches('input:not([type=range]),textarea,select') || (invul?.isConnected && !$('#scherm').hidden);
 function neemOver() { if (!kluis || proef) return; kaart = kluis.kaart; S = naarStand(kaart); }
 function vanElders() { neemOver(); ververs(); }
 function ververs() {
-  if (document.activeElement?.matches('input:not([type=range]),textarea,select')) { uitgesteld = true; return; }
+  if (vultIn()) { uitgesteld = true; return; }
   if (G) toon();
 }
-document.addEventListener('focusout', () => setTimeout(() => { if (uitgesteld && !document.activeElement?.matches('input:not([type=range]),textarea,select') && ![...document.querySelectorAll('textarea')].some((x) => x.value)) { uitgesteld = false; toon(); } }, 200));
+document.addEventListener('focusout', () => setTimeout(() => { if (uitgesteld && !vultIn()) { uitgesteld = false; toon(); } }, 200));
 let meldTijd;
-function meld(tekst, ongedaan) {
+function meld(tekst, ongedaan, knop = 'Ongedaan maken', duur = 6000) {
   const m = $('#melding');
-  m.innerHTML = `<div><span>${esc(tekst)}</span>${ongedaan ? '<button>Ongedaan maken</button>' : ''}</div>`;
+  m.innerHTML = `<div><span>${esc(tekst)}</span>${ongedaan ? `<button>${esc(knop)}</button>` : ''}</div>`;
   if (ongedaan) $('button', m).onclick = () => { m.innerHTML = ''; ongedaan(); };
-  clearTimeout(meldTijd); meldTijd = setTimeout(() => { m.innerHTML = ''; }, 6000);
+  clearTimeout(meldTijd); meldTijd = setTimeout(() => { m.innerHTML = ''; }, duur);
 }
+
+const nieuweVersie = () => meld('Er is een nieuwe versie', () => location.reload(), 'Laden', 20000);
 
 const planten = () => [...G.planten, ...S.eigen].map((p) => ({ ...p, status: S.status[p.id] || p.status }));
 // Potten met een winterplek staan daar van half oktober tot half mei.
@@ -231,7 +234,7 @@ function huis() {
 function kamerScherm(id) {
   const k = kamer(id), ps = punten().filter((p) => p.plek === id), groen = planten().filter((p) => p.status !== 'weg' && p.kamer?.trim().toLowerCase() === k.naam.toLowerCase());
   rijen = [];
-  return { kop: `<h1>${punt(k.naam)}</h1>`, kaarten: `<article class="kaart"><div class="rij"><a class="rondknop" href="#/elektra/nieuw" aria-label="Elektra toevoegen">${PLUS}</a><a class="rondknop" href="#/huis" aria-label="Kamer sluiten">${KRUIS}</a></div>${puntLijst(ps)}${plantRij(groen)}</article>` };
+  return { kop: `<h1>${punt(k.naam)}</h1>`, kaarten: `<article class="kaart"><div class="rij"><a class="rondknop" href="#/elektra/nieuw" aria-label="Elektra toevoegen">${PLUS}</a><a class="rondknop" href="#/huis" aria-label="Kamer sluiten">${KRUIS}</a></div>${puntLijst(ps) || '<p class="zacht leeg">Nog geen elektra. Voeg toe met +.</p>'}${plantRij(groen)}</article>` };
 }
 function elektraScherm(id) {
   const p = id === 'nieuw' ? { soort: 'stopcontact', aantal: 1, plek: vorigeKamer, groepen: [] } : punten().find((x) => x.id === id), terugKnop = terug(kamer(vorigeKamer) ? `#/kamer/${vorigeKamer}` : '#/huis', 'Terug');
@@ -241,7 +244,7 @@ function elektraScherm(id) {
     <form id="elektraform" data-id="${esc(p.id || '')}">
       <fieldset class="groepen"><legend>Groep</legend>${groepen().filter((g) => g !== '?').map((g) => `<label><input type="checkbox" name="groep" value="${esc(g)}"${p.groepen?.includes(g) ? ' checked' : ''}><span>${esc(g)}</span></label>`).join('')}<input name="anders" maxlength="20" autocomplete="off" aria-label="Andere groep" placeholder="Anders"></fieldset>
       <div class="twee"><label>Wat<select name="soort">${Object.entries(SOORT).map(([k, [n]]) => optie(k, hoofd(n), k === p.soort)).join('')}</select></label>
-      <label>Aantal<input name="aantal" type="number" min="1" max="99" inputmode="numeric" value="${p.aantal || 1}"></label></div>
+      <label>Aantal<input name="aantal" type="number" min="1" max="99" inputmode="numeric" value="${+p.aantal || 1}"></label></div>
       ${vast ? '' : `<label>Plek<select name="plek"><optgroup label="Huis">${kamers().map((k) => optie(k.id, k.naam, k.id === p.plek)).join('')}</optgroup><optgroup label="Tuin">${G.plekken.filter((z) => !dubbel.has(z.id)).map((z) => optie(z.id, z.naam, z.id === p.plek)).join('')}</optgroup></select></label>`}
       <label>Notitie<textarea name="notitie" maxlength="300">${esc(p.notitie || '')}</textarea></label>
       <button class="pil vol">Bewaren</button>${p.eigen ? `<button type="button" class="tekst" data-puntweg="${esc(p.id)}">Verwijderen</button>` : vast && S.elektra.some((e) => e.id === p.id) ? `<button type="button" class="tekst" data-puntweg="${esc(p.id)}">Terug naar de tekening</button>` : ''}</form>`;
@@ -324,10 +327,10 @@ function route() {
 
 /* De 3D-tuin of de platte kaart volgt het scherm */
 let tuin3d = null;
-const smal = matchMedia('(max-width:1099.98px),(orientation:portrait)');
+const smal = matchMedia('(max-width:1099.98px) and (min-height:500.02px),(max-width:639.98px),(orientation:portrait)'), laag = matchMedia('(max-height:500px)');
 function meetInzet() {
   // Vast per scherm: een kaart openklappen laat de camera niet springen
-  tuin3d?.inzet(smal.matches ? { links: 0, rechts: 0, boven: 96, onder: { jaar: 240, huis: beeld.groep ? 230 : 150, kamer: 350 }[route().naam] || 170 } : { links: route().naam === 'huis' ? 0 : 440, rechts: 0, boven: 40, onder: 40 });
+  tuin3d?.inzet(smal.matches ? { links: 0, rechts: 0, boven: 96, onder: { jaar: 240, huis: beeld.groep ? 230 : 150, kamer: 350 }[route().naam] || 170 } : { links: route().naam === 'huis' && !laag.matches ? 0 : laag.matches ? 340 : 440, rechts: 0, boven: laag.matches ? 10 : 40, onder: laag.matches ? 10 : 40 });
 }
 function volgTuin() {
   const { naam, id } = route(), taak = rijen[actief]?.taak, inHuis = beeld.kant === 'huis';
@@ -496,6 +499,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.form) invul = e.target.form;
   if (e.target.id === 'zoek') {
     zoek = e.target.value;
     $('#lijst').innerHTML = plantLijst();
@@ -519,13 +523,13 @@ document.addEventListener('submit', async (e) => {
     const id = e.target.dataset.id || nieuwId(), vast = G.elektra.punten.find((p) => p.id === id), anders = f.anders.trim(), bekend = groepen().find((g) => g.toLowerCase() === anders.toLowerCase());
     const gs = [...new Set([...new FormData(e.target).getAll('groep'), ...(anders && anders !== '?' ? [bekend || anders] : [])])], plekId = vast?.plek || f.plek;
     if (pasAan([[`elektra/${id}`, { plek: plekId, soort: f.soort, aantal: +f.aantal || 1, groepen: gs, notitie: f.notitie.trim() }]])) meld('Bewaard');
-    location.hash = kamer(plekId) ? `#/kamer/${plekId}` : `#/plek/${plekId}`; return;
+    location.replace(kamer(plekId) ? `#/kamer/${plekId}` : `#/plek/${plekId}`); return;
   }
   if (e.target.id === 'plantform') {
     if (!f.naam.trim()) return;
     const id = nieuwId(), p = { naam: f.naam.trim(), aantal: +f.aantal || null, zone: f.zone === 'binnen' ? null : f.zone, status: 'bevestigd', advies: [] };
     if (f.zone === 'binnen') p.kamer = f.kamer.trim() || 'Binnen';
-    if (pasAan([[`eigen/${id}`, p]])) meld('Plant toegevoegd'); location.hash = `#/planten/${id}`; return;
+    if (pasAan([[`eigen/${id}`, p]])) meld('Plant toegevoegd'); location.replace(`#/planten/${id}`); return;
   }
   if (!f.tekst.trim()) return;
   const r = e.target.id === 'logform' ? [`log/${nieuwId()}`, { datum: f.datum || iso(echtNu()), tekst: f.tekst.trim(), plant: f.plant }] : [`tips/${nieuwId()}`, { tekst: f.tekst.trim() }];
@@ -557,8 +561,11 @@ async function haalLos() {
 }
 async function haalKluis() {
   const { maakKluis } = await import('./kluis.js');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  kluis = maakKluis(config, { opWijziging: vanElders, opStatus: () => { const s = $('#syncstatus'); if (s) s.textContent = syncZin(); $('nav').toggleAttribute('data-let', !['rust', 'bezig', 'offline'].includes(kluis.status.soort)); } });
+  if ('serviceWorker' in navigator) {
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', nieuweVersie);
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  kluis = maakKluis(config, { opWijziging: vanElders, opNieuw: nieuweVersie, opStatus: () => { const s = $('#syncstatus'); if (s) s.textContent = syncZin(); $('nav').toggleAttribute('data-let', !['rust', 'bezig', 'offline'].includes(kluis.status.soort)); } });
   const inhoud = await kluis.auto() || await vraagWachtwoord();
   kaart = kluis.kaart;
   return { ...inhoud, module: async () => { const u = URL.createObjectURL(new Blob([inhoud.module], { type: 'text/javascript' })); try { return await import(u); } finally { URL.revokeObjectURL(u); } } };
@@ -582,12 +589,13 @@ function vraagWachtwoord() {
       knop.disabled = true; knop.textContent = 'Openen…'; fout.hidden = true;
       try {
         const inhoud = eerst ? await kluis.eersteKeer(f.get('ww'), f.get('token').trim(), f.has('onthoud')) : await kluis.ontgrendel(f.get('ww'), f.has('onthoud'));
-        document.body.classList.remove('dicht'); klaar(inhoud);
+        e.target.reset(); $('#scherm').innerHTML = '<p>Tuin laden…</p>'; document.body.classList.remove('dicht'); klaar(inhoud);
       } catch (x) { fout.textContent = x.soort ? `${x.message}` : 'Openen lukt niet. Probeer het opnieuw.'; fout.hidden = false; knop.disabled = false; knop.textContent = 'Openen'; }
     };
   });
 }
 try {
+  if (window.top !== window.self) throw new Error('De tuin opent niet binnen een andere site.');
   const t = await (config.repo ? haalKluis() : haalLos()), plan = t.plan;
   G = voegSamen(t.gegevens); S = naarStand(kaart);
   $('#tekens').innerHTML = `<div data-tekening="achter">${t.kaart}</div>${heeftVoor ? `<div data-tekening="voor">${G.voor.kaart}</div>` : ''}${plan.huis ? `<div data-tekening="huis">${huisKaart(plan.huis)}</div>` : ''}`;
@@ -615,4 +623,4 @@ try {
     console.warn('3D werkt hier niet, platte kaart gebruikt.', e);
     $('#toneel').replaceChildren(); document.body.classList.add('plat'); tuin3d = null; $('#avond').hidden = $('#boven').hidden = true; $('#tekens').inert = false; $('#tekens').removeAttribute('aria-hidden'); toon();
   }
-} catch (e) { console.error(e); $('#scherm').innerHTML = '<h1>De tuin laadt niet</h1><p>Laad de pagina opnieuw. Op je Mac hoort de map prive naast index.html te staan.</p>'; }
+} catch (e) { console.error(e); $('#scherm').innerHTML = '<h1>De tuin laadt niet</h1><p>Laad de pagina opnieuw.</p>'; }
