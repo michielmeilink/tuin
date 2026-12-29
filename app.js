@@ -54,9 +54,9 @@ const inWinter = (d) => { const n = (d.getMonth() + 1) * 100 + d.getDate(); retu
 const zonesVan = (p) => [p.winterplek && inWinter(nu()) ? p.winterplek : p.zone].flat().filter(Boolean);
 const plekNaam = (id) => G.plekken.find((z) => z.id === id)?.naam;
 // Achtertuin en voortuin. beeld is de enige plek die bijhoudt wat je ziet; 3D en platte kaart volgen.
-const beeld = { kant: 'achter', avond: false };
+const beeld = { kant: 'achter', avond: false, boven: false, groep: null };
 let heeftVoor = false;
-const thuis = () => (beeld.kant === 'voor' ? '#/voor' : '#/');
+const thuis = () => ({ voor: '#/voor', huis: '#/huis' })[beeld.kant] || '#/';
 // Een taak kent alleen zijn eigen plekken, een plant de plek van dit seizoen. Zonder plek is er geen kant.
 const kantVan = (x) => G.plekken.find((z) => (x.zones || zonesVan(x)).includes(z.id))?.kant || null;
 function voegSamen(g) {
@@ -75,9 +75,9 @@ const actieveTaken = () => {
 };
 const stand = () => overzicht(actieveTaken(), nu(), S.gedaan, blik ? null : dagen);
 
-const label = (l, b) => `<div class="bron">${esc(LABEL[l])}${b ? ` <a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.naam)}</a>` : ''}</div>`;
+const label = (l, b) => `<div class="bron">${l === 'klopt' && b ? '' : esc(LABEL[l])}${b ? ` <a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.naam)}</a>` : ''}</div>`;
 const weekdag = (s) => datum(vanIso(s), { weekday: 'long' });
-const TERUG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>', KRUIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>';
+const TERUG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>', PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>', KRUIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>';
 const terug = (href, naam) => `<a class="rondknop" href="${href}" aria-label="${naam}">${TERUG}</a>`;
 const MAAND = [...'JFMAMJJASOND'], maandNaam = (i) => datum(new Date(2027, i, 1), { month: 'long' });
 // Welke maanden (0-11) raakt een taak?
@@ -92,11 +92,11 @@ function moment(r) {
   if (r.staat === 'gedaan') return `Gedaan op ${datum(vanIso(r.laatst))}`;
   if (r.staat === 'straks' || r.staat === 'later') return `Vanaf ${datum(r.start)}`;
   const w = r.weer;
-  if (w?.spoed) return w.i ? `Voor ${weekdag(w.datum)}, dan komt er vorst` : 'Vandaag komt er vorst';
+  if (w?.spoed) return w.i ? `Voor ${weekdag(w.datum)}, vorst` : 'Vandaag, vorst';
   if (r.staat === 'laat') return 'Beste tijd voorbij';
   if (r.taak.weer === 'vorstvrij-droog' && w) {
     if (w.i == null || w.i > r.over) return 'Wacht op droog weer';
-    return w.i ? `Kan het best ${weekdag(w.datum)}` : 'Kan vandaag';
+    return w.i ? hoofd(weekdag(w.datum)) : 'Kan vandaag';
   }
   if (!r.over) return 'Laatste dag';
   if (r.over <= 7) return `Nog ${r.over} ${r.over === 1 ? 'dag' : 'dagen'}`;
@@ -137,7 +137,7 @@ function eerder(hoort = () => true) {
 }
 const eerderLijst = (h) => h && `<ul class="eerder">${h}</ul>`;
 
-const LEESBAAR = (k, w) => { if (k.startsWith('gedaan/')) { const [t, j] = k.slice(7).split(':'); return `${G.taken.find((x) => x.id === t)?.titel || t} (${j}): gedaan op ${datum(vanIso(w))}`; } if (k.startsWith('status/')) return `${planten().find((p) => p.id === k.slice(7))?.naam || k.slice(7)}: ${w === 'weg' ? 'staat er niet' : 'staat er'}`; return w.tekst || w.naam; };
+const LEESBAAR = (k, w) => { if (k.startsWith('elektra/')) return `${aantalNaam(w)}, ${plekOfKamer(w.plek)}, ${(w.groepen || []).map(groepNaam).join(' en ') || 'groep onbekend'}`; if (k.startsWith('gedaan/')) { const [t, j] = k.slice(7).split(':'); return `${G.taken.find((x) => x.id === t)?.titel || t} (${j}): gedaan op ${datum(vanIso(w))}`; } if (k.startsWith('status/')) return `${planten().find((p) => p.id === k.slice(7))?.naam || k.slice(7)}: ${w === 'weg' ? 'staat er niet' : 'staat er'}`; return w.tekst || w.naam; };
 let botsing = null;
 function syncZin() {
   const s = kluis.status, wacht = s.wacht ? ' Je wijzigingen staan veilig op dit apparaat en gaan later mee.' : '';
@@ -160,9 +160,28 @@ function apparaatHtml() {
     <details><summary>Dit apparaat vergeten</summary><div><p>Haalt alles van dit apparaat. Je tuin blijft online staan.${kluis.status.wacht ? ' <b>Let op: er staan hier nog wijzigingen die niet online staan. Die raak je kwijt.</b>' : ''}</p><button class="pil vol" id="vergeet">Vergeten</button></div></details>`;
 }
 
+/* Huis en elektra. De tekening staat in de gegevens; wat jij verandert of toevoegt staat in S.elektra en gaat voor. */
+const SOORT = { stopcontact: ['stopcontact', 'stopcontacten'], schakelaar: ['schakelaar', 'schakelaars'], dimmer: ['dimmer', 'dimmers'], lamp: ['lamp', 'lampen'], kabel: ['kabel', 'kabels'], lasdoos: ['lasdoos', 'lasdozen'], anders: ['aansluiting', 'aansluitingen'] };
+const kamers = () => G.huis?.kamers || [], kamer = (id) => kamers().find((k) => k.id === id);
+const plekOfKamer = (id) => kamer(id)?.naam || plekNaam(id) || 'Plek onbekend';
+const aantalNaam = (p) => telt(p.aantal || 1, ...(SOORT[p.soort] || SOORT.anders));
+const groepNaam = (g) => (g && g !== '?' ? G.elektra?.groepen.find((x) => x.id === g)?.naam || `Groep ${g}` : 'Groep onbekend');
+function punten() {
+  const eigen = new Map(S.elektra.map((e) => [e.id, e])), vast = G.elektra?.punten || [], bekend = new Set(vast.map((p) => p.id));
+  return [...vast.map((p) => (eigen.has(p.id) ? { ...p, ...eigen.get(p.id), plek: p.plek } : p)), ...S.elektra.filter((e) => !bekend.has(e.id)).map((e) => ({ ...e, eigen: true }))];
+}
+const letters = (p) => (p.groepen?.length ? p.groepen : ['?']);
+// Eerst de groepen van de tekening, dan die je zelf toevoegde, en onbekend achteraan.
+function groepen() {
+  const vast = (G.elektra?.groepen || []).map((g) => g.id), los = [...new Set(punten().flatMap(letters))].filter((g) => !vast.includes(g));
+  return [...vast, ...los.sort((a, b) => (a === '?') - (b === '?') || a.localeCompare(b, 'nl'))];
+}
+const letter = (g) => `<i class="letter">${esc(g)}</i>`;
+const puntLijst = (ps) => ps.length ? `<ul class="punten">${ps.map((p) => `<li><a href="#/elektra/${encodeURIComponent(p.id)}">${letters(p).map(letter).join('')}<span aria-label="${esc(aantalNaam(p))}">${esc(hoofd((SOORT[p.soort] || SOORT.anders)[0]))}${p.aantal > 1 ? ` <span class="zacht">${p.aantal}</span>` : ''}</span></a></li>`).join('')}</ul>` : '';
+
 /* Schermen. Tuin, plek en jaar liggen over de 3D-tuin; planten en logboek zijn een blad ervoor. */
-const OVER3D = ['tuin', 'plek', 'jaar'];
-let rijen = [], actief = 0, bewogen = false, toonPlant = null, schuif = 0;
+const OVER3D = ['tuin', 'plek', 'jaar', 'huis', 'kamer'];
+let vorigeKamer = '', rijen = [], actief = 0, bewogen = false, toonPlant = null, schuif = 0;
 const plek = (id) => G.plekken.find((z) => z.id === id);
 const plantRij = (ps) => ps.length ? `<div class="chips">${ps.map((p) => `<a href="${plantLink(p)}">${illustratie(p)}${esc(p.naam)}</a>`).join('')}</div>` : '';
 const punt = (s) => `${esc(s)}<span class="punt">.</span>`;
@@ -187,17 +206,45 @@ function tuin() {
 }
 function plekScherm(id) {
   const z = plek(id), ps = planten().filter((p) => p.status !== 'weg' && zonesVan(p).includes(id)), open = stand().nu.filter((r) => r.taak.zones.includes(id));
+  const stroom = punten().filter((p) => p.plek === id);
   const gedaan = eerder((l) => (l.plek ? l.plek === id : ps.some((p) => p.id === l.plant)));
   rijen = [];
-  return { kop: kopHtml(ps.length ? telt(ps.length, 'plant', 'planten') : z.kant === 'voor' ? 'Voortuin' : 'Achtertuin', z.naam), kaarten: `<article class="kaart"><div class="rij"><p class="${z.gevaar ? 'waarschuw' : ''}">${esc(z.let || (open.length ? 'Hier is iets te doen.' : 'Hier hoeft nu niets.'))}</p><a class="rondknop" href="${thuis()}" aria-label="Plek sluiten">${KRUIS}</a></div>
+  return { kop: `<h1>${punt(z.naam)}</h1>`, kaarten: `<article class="kaart"><div class="rij"><p class="waarschuw">${z.gevaar ? esc(z.let) : ''}</p><a class="rondknop" href="${thuis()}" aria-label="Plek sluiten">${KRUIS}</a></div>
     ${open.map((r) => taakHtml(r, false)).join('')}${plantRij(ps)}
-    ${z.licht?.length || gedaan ? `<details><summary>Meer</summary><div>${(z.licht || []).map((t) => `<p>${esc(t)}</p>`).join('')}${eerderLijst(gedaan)}</div></details>` : ''}</article>` };
+    ${puntLijst(stroom)}
+    ${z.licht?.length || gedaan || (z.let && !z.gevaar) ? `<details><summary>Meer</summary><div>${z.let && !z.gevaar ? `<p>${esc(z.let)}</p>` : ''}${(z.licht || []).map((t) => `<p>${esc(t)}</p>`).join('')}${eerderLijst(gedaan)}</div></details>` : ''}</article>` };
 }
 function jaar() {
   const alle = actieveTaken(), m = Math.floor(schuif), begin = (r) => +r.taak.van.slice(0, 2) - 1 === m;
   // Dezelfde klus achter en voor is hier een kaart. Wat deze maand begint staat vooraan.
   rijen = alle.filter((t) => maandenVan(t).includes(m) && (!t.paar || !alle.some((x) => x.id === t.paar))).map((t) => ({ taak: t, staat: 'jaar', ook: alle.find((x) => x.paar === t.id) })).sort((a, b) => begin(b) - begin(a) || a.taak.van.localeCompare(b.taak.van));
   return { kop: kopHtml(telt(rijen.length, 'klus', 'klussen'), hoofd(maandNaam(m))), kaarten: rijen.map(kaartHtml).join('') || '<article class="kaart"><p>Deze maand hoeft er niets.</p></article>' };
+}
+
+function huis() {
+  rijen = [];
+  const g = beeld.groep, tel = new Map();
+  if (g) for (const p of punten()) if (letters(p).includes(g)) tel.set(p.plek, (tel.get(p.plek) || 0) + 1);
+  return { kop: `<h1>${punt(g ? groepNaam(g) : 'Huis')}</h1>`, kaarten: `<article class="kaart"><div class="groepen" role="group" aria-label="Kies een groep">${groepen().map((x) => `<button id="groep-${esc(x)}" data-groep="${esc(x)}" aria-pressed="${x === g}" aria-label="${esc(groepNaam(x))}">${esc(x)}</button>`).join('')}</div>
+    ${g ? `<div class="chips">${[...tel].map(([id, n]) => `<a href="#/${kamer(id) ? 'kamer' : 'plek'}/${encodeURIComponent(id)}">${esc(plekOfKamer(id))}<span class="zacht">${n}</span></a>`).join('')}</div><p class="klein">Volgens de tekening. Meet altijd na.</p>` : ''}</article>` };
+}
+function kamerScherm(id) {
+  const k = kamer(id), ps = punten().filter((p) => p.plek === id), groen = planten().filter((p) => p.status !== 'weg' && p.kamer?.trim().toLowerCase() === k.naam.toLowerCase());
+  rijen = [];
+  return { kop: `<h1>${punt(k.naam)}</h1>`, kaarten: `<article class="kaart"><div class="rij"><a class="rondknop" href="#/elektra/nieuw" aria-label="Elektra toevoegen">${PLUS}</a><a class="rondknop" href="#/huis" aria-label="Kamer sluiten">${KRUIS}</a></div>${puntLijst(ps)}${plantRij(groen)}</article>` };
+}
+function elektraScherm(id) {
+  const p = id === 'nieuw' ? { soort: 'stopcontact', aantal: 1, plek: vorigeKamer, groepen: [] } : punten().find((x) => x.id === id), terugKnop = terug(kamer(vorigeKamer) ? `#/kamer/${vorigeKamer}` : '#/huis', 'Terug');
+  if (!p) return `<div class="kop"><h1>${punt('Punt niet gevonden')}</h1>${terugKnop}</div>`;
+  const optie = (w, n, aan) => `<option value="${esc(w)}"${aan ? ' selected' : ''}>${esc(n)}</option>`, vast = p.id && !p.eigen, dubbel = new Set(kamers().map((k) => k.id));
+  return `<div class="kop"><h1>${punt(p.id ? plekOfKamer(p.plek) : 'Toevoegen')}</h1>${terugKnop}</div>
+    <form id="elektraform" data-id="${esc(p.id || '')}">
+      <fieldset class="groepen"><legend>Groep</legend>${groepen().filter((g) => g !== '?').map((g) => `<label><input type="checkbox" name="groep" value="${esc(g)}"${p.groepen?.includes(g) ? ' checked' : ''}><span>${esc(g)}</span></label>`).join('')}<input name="anders" maxlength="20" autocomplete="off" aria-label="Andere groep" placeholder="Anders"></fieldset>
+      <div class="twee"><label>Wat<select name="soort">${Object.entries(SOORT).map(([k, [n]]) => optie(k, hoofd(n), k === p.soort)).join('')}</select></label>
+      <label>Aantal<input name="aantal" type="number" min="1" max="99" inputmode="numeric" value="${p.aantal || 1}"></label></div>
+      ${vast ? '' : `<label>Plek<select name="plek"><optgroup label="Huis">${kamers().map((k) => optie(k.id, k.naam, k.id === p.plek)).join('')}</optgroup><optgroup label="Tuin">${G.plekken.filter((z) => !dubbel.has(z.id)).map((z) => optie(z.id, z.naam, z.id === p.plek)).join('')}</optgroup></select></label>`}
+      <label>Notitie<textarea name="notitie" maxlength="300">${esc(p.notitie || '')}</textarea></label>
+      <button class="pil vol">Bewaren</button>${p.eigen ? `<button type="button" class="tekst" data-puntweg="${esc(p.id)}">Verwijderen</button>` : vast && S.elektra.some((e) => e.id === p.id) ? `<button type="button" class="tekst" data-puntweg="${esc(p.id)}">Terug naar de tekening</button>` : ''}</form>`;
 }
 
 function plekken() {
@@ -219,11 +266,11 @@ function plantenScherm(id) {
       <label>Aantal<input name="aantal" type="number" min="1" max="999" inputmode="numeric"></label>
       <label>Plek<select name="zone"><option value="binnen">Binnen, in een kamer</option>
       ${G.plekken.map((z) => `<option value="${esc(z.id)}">${esc(z.naam)}</option>`).join('')}</select></label>
-      <label id="kamerveld">Kamer<input name="kamer" maxlength="60" placeholder="Woonkamer"></label>
+      <label id="kamerveld">Kamer<input name="kamer" maxlength="60" list="kamerlijst" placeholder="Woonkamer"></label><datalist id="kamerlijst">${kamers().map((k) => `<option value="${esc(k.naam)}">`).join('')}</datalist>
       <button class="pil vol">Plant toevoegen</button>
     </form>`;
   if (id) return plant(id);
-  return `<div class="kop"><div>${kopHtml(`${planten().filter((p) => p.status !== 'weg').length} in je tuin`, 'Planten')}</div><a class="pil" href="#/planten/nieuw">Toevoegen</a></div>
+  return `<div class="kop"><h1>${punt('Planten')}</h1><a class="pil" href="#/planten/nieuw">Toevoegen</a></div>
     <input id="zoek" type="search" aria-label="Zoek een plant of plek" placeholder="Zoek een plant of plek" value="${esc(zoek)}"><div id="lijst">${plantLijst()}</div>`;
 }
 function plant(id) {
@@ -246,7 +293,7 @@ function plant(id) {
 
 function logboek() {
   const dag = iso(echtNu()), klaar = overzicht(actieveTaken(), echtNu(), S.gedaan, dagen).gedaan;
-  return `${kopHtml('Wat er al gedaan is', 'Logboek')}
+  return `<h1>${punt('Logboek')}</h1>
     <details class="eerste"><summary>Notitie toevoegen</summary><div><form id="logform"><label>Wat deed of zag je?<textarea name="tekst" required maxlength="2000"></textarea></label>
     <label>Wanneer<input type="date" name="datum" value="${dag}" max="${dag}" required></label>
     <label>Hoort bij<select name="plant"><option value="">De hele tuin</option>${planten().map((p) => `<option value="${esc(p.id)}">${esc(p.naam)}</option>`).join('')}</select></label>
@@ -261,7 +308,7 @@ function logboek() {
     ${apparaatHtml()}`;
 }
 
-const schermen = { tuin, plek: plekScherm, jaar, plekken, planten: plantenScherm, logboek };
+const schermen = { tuin, plek: plekScherm, jaar, plekken, planten: plantenScherm, logboek, huis, kamer: kamerScherm, elektra: elektraScherm };
 function route() {
   let [, naam, id] = location.hash.split('/');
   try { id = id && decodeURIComponent(id); } catch { id = ''; }
@@ -269,31 +316,48 @@ function route() {
   if (naam === 'vandaag') naam = 'tuin';
   if (naam === 'notities') naam = 'logboek';
   if (naam === 'voor' && heeftVoor) return { naam: 'tuin', kant: 'voor' };
-  if (!Object.hasOwn(schermen, naam) || (naam === 'plek' && !plekNaam(id))) naam = 'tuin';
-  return { naam, id, kant: naam === 'tuin' ? 'achter' : naam === 'plek' ? plek(id).kant : null };
+  if (!Object.hasOwn(schermen, naam) || (naam === 'plek' && !plekNaam(id)) || (['huis', 'kamer', 'elektra'].includes(naam) && !G.huis)) naam = 'tuin';
+  if (naam === 'kamer' && !kamer(id)) naam = 'huis';
+  if (naam === 'elektra' && !id) naam = 'huis';
+  return { naam, id, kant: naam === 'tuin' ? 'achter' : naam === 'plek' ? plek(id).kant : ['huis', 'kamer'].includes(naam) ? 'huis' : null };
 }
 
 /* De 3D-tuin of de platte kaart volgt het scherm */
 let tuin3d = null;
-const smal = matchMedia('(max-width:819.98px)');
+const smal = matchMedia('(max-width:1099.98px),(orientation:portrait)');
 function meetInzet() {
   // Vast per scherm: een kaart openklappen laat de camera niet springen
-  tuin3d?.inzet(smal.matches ? { links: 0, rechts: 0, boven: 96, onder: route().naam === 'jaar' ? 240 : 170 } : { links: 440, rechts: 0, boven: 40, onder: 40 });
+  tuin3d?.inzet(smal.matches ? { links: 0, rechts: 0, boven: 96, onder: { jaar: 240, huis: beeld.groep ? 230 : 150, kamer: 350 }[route().naam] || 170 } : { links: route().naam === 'huis' ? 0 : 440, rechts: 0, boven: 40, onder: 40 });
 }
 function volgTuin() {
-  const { naam, id } = route(), taak = rijen[actief]?.taak;
-  const gekozen = naam === 'plek' ? id : (bewogen && taak?.zones.find(plekNaam)) || null;
-  if (gekozen) beeld.kant = plek(gekozen).kant;
-  const ander = beeld.kant === 'achter' ? 'voor' : 'achter', tel = new Set(rijen.flatMap((r) => r.taak.zones));
-  $('#kant').textContent = hoofd(ander); $('#kant').setAttribute('aria-label', `Naar de ${ander}tuin`);
-  $('#avond').setAttribute('aria-pressed', beeld.avond); $('nav a').href = thuis();
+  const { naam, id } = route(), taak = rijen[actief]?.taak, inHuis = beeld.kant === 'huis';
+  const gekozen = naam === 'plek' ? id : naam === 'kamer' ? `huis:${id}` : (bewogen && taak?.zones.find(plekNaam)) || null;
+  if (gekozen && naam !== 'kamer') beeld.kant = plek(gekozen).kant;
+  const ander = beeld.kant === 'achter' ? 'voor' : 'achter', tel = new Set(rijen.flatMap((r) => r.taak?.zones || []));
+  $('#kant').textContent = inHuis ? 'Tuin' : hoofd(ander); $('#kant').setAttribute('aria-label', inHuis ? 'Naar de tuin' : `Naar de ${ander}tuin`);
+  $('#boven').textContent = beeld.boven ? '3D' : '2D'; $('#boven').setAttribute('aria-label', beeld.boven ? 'Schuin bekijken' : 'Van bovenaf bekijken');
+  $('#kant').hidden = !heeftVoor && !inHuis; $('#huisknop').hidden = !G.huis || naam !== 'tuin';
+  $('#avond').setAttribute('aria-pressed', beeld.avond); $('nav a').href = inHuis ? '#/' : thuis();
   if (tuin3d) {
     meetInzet();
     tuin3d.labels(G.plekken.filter((z) => z.kant === beeld.kant && tel.has(z.id)).map((z) => ({ id: z.id, naam: z.naam, n: 1 })));
-    tuin3d.zicht({ kant: beeld.kant, boven: false, gekozen });
+    tuin3d.zicht({ kant: beeld.kant, boven: beeld.boven, gekozen });
     tuin3d.planten(gekozen ? planten().filter((p) => p.status !== 'weg' && zonesVan(p).includes(gekozen)).map((p) => ({ id: p.id, naam: korteNaam(p) })) : [], naam === 'plek' ? toonPlant : null);
+    toonElektra(naam, id);
   } else for (const z of G.plekken) $(`[data-merk="${z.id}"]`)?.toggleAttribute('hidden', !tel.has(z.id));
   for (const t of document.querySelectorAll('[data-tekening]')) { const uit = t.dataset.tekening !== beeld.kant; t.inert = uit; t.classList.toggle('uit', uit); }
+}
+function toonElektra(naam, id) {
+  if (!tuin3d.elektra) return; // oudere tuingegevens kennen het huis nog niet
+  const g = naam === 'huis' ? beeld.groep : null, aan = (p) => (g ? letters(p).includes(g) : naam === 'kamer');
+  const lijst = punten().filter((p) => p.x != null && (naam === 'huis' ? !g || aan(p) : naam === 'kamer' && p.plek === id));
+  const namen = naam === 'huis' && !g ? kamers().filter((k) => G.huis.namen?.[k.id]) : [];
+  tuin3d.elektra([...namen.map((k) => ({ id: k.id, soort: 'kamer', tekst: k.naam, x: G.huis.namen[k.id][0], y: G.huis.namen[k.id][1] })), ...lijst.map((p) => ({ id: p.id, x: p.x, y: p.y, h: p.h, soort: p.soort, tekst: letters(p).join(' '), titel: `${hoofd(aantalNaam(p))}, ${plekOfKamer(p.plek)}, ${letters(p).map(groepNaam).join(' en ')}`, aan: aan(p) }))], !!g);
+}
+// Tik op een punt in 3D: in het overzicht kies je zijn groep, daarna het punt zelf.
+function kiesPunt(id) {
+  const p = punten().find((x) => x.id === id); if (!p) return;
+  if (route().naam === 'huis' && !beeld.groep) { beeld.groep = letters(p)[0]; toon(); } else location.hash = `#/elektra/${encodeURIComponent(id)}`;
 }
 function zetActief(i) {
   if (i === actief && bewogen) return;
@@ -336,6 +400,9 @@ function toon() {
     if (kant) beeld.kant = kant;
     if (naam !== 'plek') toonPlant = null;
     openTaak = ''; actief = 0; bewogen = false;
+    if (naam === 'jaar' && beeld.kant === 'huis') beeld.kant = 'achter';
+    if (naam === 'kamer') vorigeKamer = id; else if (naam === 'huis') vorigeKamer = '';
+    if (['tuin', 'jaar'].includes(naam)) beeld.groep = null;
     if (naam !== 'jaar' && blik) { naarVandaag(); toonTijd(); }
   }
   // Wat focus had, krijgt die na het opnieuw tekenen terug
@@ -354,7 +421,7 @@ function toon() {
     $('#scherm').innerHTML = voorbeeld(true) + schermen[naam](id);
     volgTuin();
   }
-  const plekInMenu = { tuin: 0, plek: 0, planten: 1, jaar: 2, logboek: 3, plekken: 3 }[naam];
+  const plekInMenu = { tuin: 0, plek: 0, huis: 0, kamer: 0, elektra: 0, planten: 1, jaar: 2, logboek: 3, plekken: 3 }[naam];
   document.querySelectorAll('nav a').forEach((x, i) => { if (i === plekInMenu) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   if (wissel) { if (!over) $('#scherm').scrollTop = 0; if (vorige !== undefined) $(over ? '#onder' : '#scherm').focus({ preventScroll: true }); vorige = location.hash; }
   else if (vast && document.activeElement !== a) $(vast)?.focus({ preventScroll: true });
@@ -367,6 +434,7 @@ function wijzig(veld, sleutel, waarde, tekst) {
 }
 
 function wissKant() {
+  if (beeld.kant === 'huis') { location.hash = '#/'; return; }
   beeld.kant = beeld.kant === 'achter' ? 'voor' : 'achter'; bewogen = false; openTaak = '';
   if (route().naam === 'jaar' || (location.hash || '#/') === thuis()) { toon(); return; }
   location.hash = thuis();
@@ -380,10 +448,16 @@ $('#kaarten').addEventListener('scroll', (e) => {
 document.addEventListener('click', async (e) => {
   const zone = e.target.closest('[data-plek]');
   if (zone) { location.hash = `#/plek/${zone.dataset.plek}`; return; }
+  const kamerVlak = e.target.closest('[data-kamer]');
+  if (kamerVlak) { location.hash = `#/kamer/${kamerVlak.dataset.kamer}`; return; }
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
   if (b.id === 'kant') wissKant();
+  else if (d.groep) { beeld.groep = beeld.groep === d.groep ? null : d.groep; toon(); }
+  else if (b.id === 'boven') { beeld.boven = !beeld.boven; volgTuin(); }
+  else if (b.id === 'huisknop') location.hash = '#/huis';
+  else if (d.puntweg) { const eigen = punten().find((p) => p.id === d.puntweg)?.eigen; if (eigen) location.hash = '#/huis'; wijzig('elektra', d.puntweg, null, eigen ? 'Punt verwijderd' : 'Weer zoals op de tekening'); }
   else if (b.id === 'avond') { beeld.avond = !beeld.avond; toonTijd(); tuin3d?.avond(beeld.avond); volgTuin(); }
   else if (d.open) {
     openTaak = openTaak === d.open ? '' : d.open;
@@ -415,10 +489,10 @@ document.addEventListener('click', async (e) => {
 });
 const openInlezen = () => { const v = $('#inleesform')?.closest('details'); if (v) v.open = true; };
 document.addEventListener('keydown', (e) => {
-  const p = e.target.closest?.('[data-plek]');
+  const p = e.target.closest?.('[data-plek],[data-kamer]');
   if (p && (e.key === 'Enter' || e.key === ' ')) {
     e.preventDefault();
-    location.hash = `#/plek/${p.dataset.plek}`;
+    location.hash = p.dataset.kamer ? `#/kamer/${p.dataset.kamer}` : `#/plek/${p.dataset.plek}`;
   }
 });
 document.addEventListener('input', (e) => {
@@ -441,6 +515,12 @@ document.addEventListener('submit', async (e) => {
     if (nieuw.length) pasAan(nieuw);
     meld(nieuw.length ? `${nieuw.length} overgezet` : 'Niets nieuws gevonden'); toon(); if (botsing) openInlezen(); return;
   }
+  if (e.target.id === 'elektraform') {
+    const id = e.target.dataset.id || nieuwId(), vast = G.elektra.punten.find((p) => p.id === id), anders = f.anders.trim(), bekend = groepen().find((g) => g.toLowerCase() === anders.toLowerCase());
+    const gs = [...new Set([...new FormData(e.target).getAll('groep'), ...(anders && anders !== '?' ? [bekend || anders] : [])])], plekId = vast?.plek || f.plek;
+    if (pasAan([[`elektra/${id}`, { plek: plekId, soort: f.soort, aantal: +f.aantal || 1, groepen: gs, notitie: f.notitie.trim() }]])) meld('Bewaard');
+    location.hash = kamer(plekId) ? `#/kamer/${plekId}` : `#/plek/${plekId}`; return;
+  }
   if (e.target.id === 'plantform') {
     if (!f.naam.trim()) return;
     const id = nieuwId(), p = { naam: f.naam.trim(), aantal: +f.aantal || null, zone: f.zone === 'binnen' ? null : f.zone, status: 'bevestigd', advies: [] };
@@ -451,7 +531,7 @@ document.addEventListener('submit', async (e) => {
   const r = e.target.id === 'logform' ? [`log/${nieuwId()}`, { datum: f.datum || iso(echtNu()), tekst: f.tekst.trim(), plant: f.plant }] : [`tips/${nieuwId()}`, { tekst: f.tekst.trim() }];
   if (pasAan([r])) meld('Bewaard'); toon();
 });
-addEventListener('hashchange', toon);
+addEventListener('hashchange', () => { if (G) toon(); });
 
 async function haalWeer() {
   if (proef || !G.weer) return;
@@ -483,6 +563,8 @@ async function haalKluis() {
   kaart = kluis.kaart;
   return { ...inhoud, module: async () => { const u = URL.createObjectURL(new Blob([inhoud.module], { type: 'text/javascript' })); try { return await import(u); } finally { URL.revokeObjectURL(u); } } };
 }
+// Zonder 3D is er een eenvoudige plattegrond uit hetzelfde plan
+const huisKaart = (h) => `<svg viewBox="180 760 604 910" role="group" aria-label="Plattegrond van het huis">${Object.entries(h.zones).map(([k, v]) => `<g data-kamer="${esc(k.slice(5))}" class="plek" role="button" tabindex="0" aria-label="${esc(kamer(k.slice(5))?.naam)}">${v.map((p) => `<polygon points="${p.join(' ')}" fill="#e2dcc6"/>`).join('')}<text x="${h.label[k][0]}" y="${h.label[k][1]}">${esc(kamer(k.slice(5))?.naam)}</text></g>`).join('')}${h.muren.map(([x, y, w, d]) => `<rect x="${x}" y="${y}" width="${w}" height="${d}" fill="#2b2f31"/>`).join('')}</svg>`;
 function vraagWachtwoord() {
   document.body.classList.add('dicht');
   const eerst = !kluis.bekend();
@@ -508,8 +590,8 @@ function vraagWachtwoord() {
 try {
   const t = await (config.repo ? haalKluis() : haalLos()), plan = t.plan;
   G = voegSamen(t.gegevens); S = naarStand(kaart);
-  $('#tekens').innerHTML = `<div data-tekening="achter">${t.kaart}</div>${heeftVoor ? `<div data-tekening="voor">${G.voor.kaart}</div>` : ''}`;
-  $('#kant').hidden = !heeftVoor;
+  $('#tekens').innerHTML = `<div data-tekening="achter">${t.kaart}</div>${heeftVoor ? `<div data-tekening="voor">${G.voor.kaart}</div>` : ''}${plan.huis ? `<div data-tekening="huis">${huisKaart(plan.huis)}</div>` : ''}`;
+  if (G.huis) G.huis.namen = Object.fromEntries(Object.entries(plan.huis?.label || {}).map(([k, w]) => [k.slice(5), w]));
   document.head.append(Object.assign(document.createElement('style'), { textContent: t.stijl }));
   maakTijd(); toonTijd();
   toon();
@@ -521,7 +603,9 @@ try {
     if (new URLSearchParams(location.search).has('plat')) throw new Error('platte kaart gevraagd');
     const { maakTuin } = await t.module();
     tuin3d = maakTuin($('#toneel'), { ...plan, voor: heeftVoor ? G.voor.plan : null }, {
-      kies: (id) => { if (id) location.hash = `#/plek/${encodeURIComponent(id)}`; else if (route().naam === 'plek') location.hash = thuis(); else { bewogen = false; volgTuin(); tuin3d.herstel(); } },
+      kies: (id) => { if (id?.startsWith('huis:')) location.hash = `#/kamer/${encodeURIComponent(id.slice(5))}`; else if (id) location.hash = `#/plek/${encodeURIComponent(id)}`; else if (['plek', 'kamer'].includes(route().naam)) location.hash = thuis(); else { bewogen = false; volgTuin(); tuin3d.herstel(); } },
+      kiesPunt,
+      uit2D: () => { beeld.boven = false; volgTuin(); },
       kiesPlant: (id) => { location.hash = `#/planten/${encodeURIComponent(id)}`; },
     });
     smal.addEventListener('change', meetInzet);
@@ -529,6 +613,6 @@ try {
   } catch (e) {
     // Zonder 3D (oude browser of geen internet) blijft de platte kaart bruikbaar.
     console.warn('3D werkt hier niet, platte kaart gebruikt.', e);
-    $('#toneel').replaceChildren(); document.body.classList.add('plat'); tuin3d = null; $('#avond').hidden = true; $('#tekens').inert = false; $('#tekens').removeAttribute('aria-hidden'); toon();
+    $('#toneel').replaceChildren(); document.body.classList.add('plat'); tuin3d = null; $('#avond').hidden = $('#boven').hidden = true; $('#tekens').inert = false; $('#tekens').removeAttribute('aria-hidden'); toon();
   }
 } catch (e) { console.error(e); $('#scherm').innerHTML = '<h1>De tuin laadt niet</h1><p>Laad de pagina opnieuw. Op je Mac hoort de map prive naast index.html te staan.</p>'; }

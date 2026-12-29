@@ -35,12 +35,21 @@ main:focus,#onder:focus { outline:none }
 .plantnaam::before { content:""; position:absolute; inset:-6px 0 }
 .plantnaam.aan { background:var(--accent); color:var(--opaccent) }
 
+.punt3d,.kamer3d { position:absolute; left:0; top:0 }
+.punt3d { display:grid; place-items:center; min-width:20px; height:20px; padding:0 4px; border-radius:99px; background:#0f1114; color:#fff; font-size:12px; line-height:1; font-weight:600; pointer-events:auto }
+.punt3d::before { content:""; position:absolute; inset:-6px }
+.punt3d.aan { z-index:1; min-width:26px; height:26px; background:var(--accent); color:var(--opaccent); box-shadow:0 0 0 2px #0f1114; font-size:14px }
+.kamer3d { font-size:13px; font-weight:600; white-space:nowrap; color:#0f1114; text-shadow:0 0 4px #fff,0 0 4px #fff }
+.punt3d.weg,.kamer3d.weg { opacity:0; visibility:hidden }
+
 /* Kop en knoppen over de tuin */
 body::before { content:""; position:fixed; z-index:1; inset:0 0 auto; height:190px; background:linear-gradient(var(--papier) 35%,transparent); opacity:.94; pointer-events:none }
 #kop { position:fixed; z-index:1; top:calc(18px + var(--veilig-boven)); left:var(--rand); right:132px; pointer-events:none }
 .knoppen { position:fixed; z-index:2; top:calc(12px + var(--veilig-boven)); right:14px; display:flex; gap:6px }
 .knoppen button,.rondknop { flex:none; display:grid; place-items:center; min-width:44px; height:44px; padding:0 15px; border-radius:99px; background:var(--vlak); border:1px solid var(--lijn); font-size:14px; font-weight:600; text-decoration:none }
-#avond,.rondknop { padding:0 }
+#avond,#huisknop,.rondknop { padding:0 }
+#boven,#huisknop { position:absolute; top:50px; right:0; padding:0; width:44px }
+#huisknop { top:100px }
 #avond[aria-pressed=true] { background:var(--accent); color:var(--opaccent) }
 .knoppen svg,.rondknop svg { width:20px; height:20px }
 
@@ -51,9 +60,9 @@ body::before { content:""; position:fixed; z-index:1; inset:0 0 auto; height:190
 .streepjes:empty { display:none }
 .streepjes i { flex:0 1 28px; height:3px; border-radius:3px; background:var(--inkt); opacity:.22; transition:opacity .2s }
 .streepjes i.aan { opacity:1 }
-.baan { position:relative; display:flex; align-items:flex-end; gap:8px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none; padding:0 var(--rand) }
+.baan { position:relative; display:flex; align-items:flex-end; gap:8px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scroll-padding-left:var(--rand); scrollbar-width:none; padding:0 var(--rand) }
 .baan::-webkit-scrollbar { display:none }
-.kaart { flex:none; width:calc(100vw - 2*var(--rand)); max-height:50vh; overflow-y:auto; scroll-snap-align:center; padding:16px; border:1px solid var(--lijn); border-radius:20px; background:var(--vlak) }
+.kaart { flex:none; width:calc(100vw - 2*var(--rand)); max-height:38vh; overflow-y:auto; scroll-snap-align:start; padding:16px; border:1px solid var(--lijn); border-radius:20px; background:var(--vlak) }
 .rij { display:flex; align-items:center; justify-content:space-between; gap:12px }
 .rij > p { flex:1 }
 .taak + .taak,.rij + .taak,.taak + details { margin-top:14px; padding-top:14px; border-top:1px solid var(--lijn) }
@@ -72,8 +81,26 @@ body::before { content:""; position:fixed; z-index:1; inset:0 0 auto; height:190
 .portret { display:block; flex:none; background:var(--vlak) }
 img.portret { object-fit:cover }
 .chips { display:flex; gap:8px; margin-top:12px; overflow-x:auto; scrollbar-width:none }
+.chips a:not(:has(.portret)) { padding-left:14px }
 .chips a { flex:none; display:flex; align-items:center; gap:8px; min-height:44px; padding:3px 14px 3px 3px; border:1px solid var(--lijn); border-radius:99px; font-size:14px; font-weight:600; text-decoration:none }
 .chips .portret { width:36px; height:36px; border-radius:50% }
+
+/* Elektra */
+.letter { flex:none; display:grid; place-items:center; min-width:24px; height:24px; padding:0 6px; border-radius:99px; background:var(--inkt); color:var(--papier); font-size:13px; font-style:normal; font-weight:600 }
+.punten { list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:0 10px; margin:8px 0 0; padding:0 }
+.punten a { display:flex; align-items:center; gap:5px; min-height:44px; font-size:13px; white-space:nowrap; line-height:1.15; font-weight:600; text-decoration:none }
+.groepen { display:flex; flex-wrap:wrap; gap:8px }
+.groepen button,.groepen label span { display:grid; place-items:center; min-width:44px; height:44px; padding:0 10px; border:1px solid var(--lijn); border-radius:99px; font-size:17px; font-weight:600 }
+.groepen button[aria-pressed=true],.groepen :checked + span { background:var(--accent); border-color:var(--accent); color:var(--opaccent) }
+fieldset.groepen { margin:0 0 14px; padding:0; border:0 }
+.groepen legend { margin-bottom:6px; padding:0; font-size:14px; font-weight:600 }
+.groepen label { position:relative; margin:0 }
+.groepen label input:not([type=range]) { position:absolute; inset:0; width:100%; min-height:0; height:100%; margin:0; opacity:0; cursor:pointer }
+.groepen :focus-visible + span { outline:2px solid var(--inkt); outline-offset:3px }
+.groepen > input:not([type=range]) { flex:1; min-width:90px; width:auto; min-height:44px; height:44px; margin:0; border-radius:99px }
+.twee { display:grid; grid-template-columns:2fr 1fr; gap:10px }
+.klein { margin-top:10px; font-size:13px; color:var(--zacht) }
+form .tekst { margin-left:18px }
 
 /* Maandschuif */
 .tijd { position:relative; height:44px; margin:12px var(--rand) 0 }
@@ -149,7 +176,7 @@ textarea { min-height:96px; resize:vertical }
 /* Melding */
 #melding { position:fixed; z-index:6; left:0; right:0; bottom:calc(var(--menu) + 132px + var(--veilig-onder)); display:flex; justify-content:center; padding:0 var(--rand); pointer-events:none }
 body[data-scherm=jaar] #melding { bottom:calc(var(--menu) + 200px + var(--veilig-onder)) }
-body:is([data-scherm=planten],[data-scherm=plant],[data-scherm=logboek],[data-scherm=plekken]) #melding { bottom:calc(var(--menu) + 14px + var(--veilig-onder)) }
+body:is([data-scherm=planten],[data-scherm=plant],[data-scherm=logboek],[data-scherm=plekken],[data-scherm=elektra]) #melding { bottom:calc(var(--menu) + 14px + var(--veilig-onder)) }
 #melding > div { display:flex; align-items:center; gap:18px; min-height:48px; padding:4px 20px; border-radius:26px; background:var(--inkt); color:var(--papier); font-size:15px; font-weight:600; pointer-events:auto }
 #melding button { min-height:44px; text-decoration:underline; text-underline-offset:4px }
 
@@ -175,18 +202,27 @@ svg.portret { stroke:none; fill:initial }
 .plek { cursor:pointer }
 .merk circle { fill:var(--accent); stroke:#0f1114; stroke-width:3.5 }
 
-/* Breed scherm: alles links, de tuin rechts */
-@media(min-width:820px) {
+/* Tussenmaat: de kaarten blijven smal, de tuin houdt de ruimte */
+.kaart { max-width:var(--kolom) }
+#onder .kaart:has(> .groepen) { width:auto; align-self:flex-start; max-width:min(var(--kolom),calc(100vw - 2*var(--rand))) }
+.baan:has(.kaart + .kaart)::after { content:""; flex:none; width:max(0px,calc(100vw - var(--kolom) - 3*var(--rand))) }
+main > form,main > details,main > .klapjes { max-width:560px }
+
+/* Breed scherm: de tuin vult alles, titel en kaarten zweven links. Alleen planten en logboek zijn een blad. */
+@media(min-width:1100px) and (orientation:landscape) {
   :root { --rand:28px }
-  body::before { inset:0 auto 0 0; width:var(--kolom); height:auto; background:var(--papier); opacity:1 }
+  body::before { display:none }
+  #boven,#huisknop { position:static }
   #kop { top:30px; right:auto; width:calc(var(--kolom) - 2*var(--rand)) }
   h1 { font-size:48px }
-  #onder { right:auto; top:150px; width:var(--kolom); display:flex; flex-direction:column }
+  #onder { right:auto; top:150px; bottom:90px; width:var(--kolom); display:flex; flex-direction:column; pointer-events:none }
+  body[data-scherm=huis] #onder { top:100px }
   .streepjes { display:none }
-  .baan { flex:1; min-height:0; flex-direction:column; align-items:stretch; overflow:hidden auto; scroll-snap-type:none }
+  #onder .baan { flex:0 1 auto; min-height:0; flex-direction:column; align-items:stretch; overflow:hidden auto; scroll-snap-type:none }
+  .baan:has(.kaart + .kaart)::after { display:none }
   .kaart { width:auto; max-height:none; overflow:visible }
-  nav { right:auto; width:var(--kolom) }
-  main { right:auto; width:var(--kolom); padding-top:30px }
+  nav { left:14px; right:auto; bottom:14px; padding:0 22px; border:1px solid var(--lijn); border-radius:99px }
+  main { right:auto; width:var(--kolom); padding-top:30px; padding-bottom:100px; bottom:0 }
   .plantkop { margin-top:-30px }
   .dicht main { width:auto; right:0 }
   body[data-scherm] #melding { left:var(--kolom); bottom:28px }

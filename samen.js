@@ -2,7 +2,7 @@
 //
 // Alles wat jij verandert staat in één lijst: { 'gedaan/taak:2026': { w: '2026-12-29', t: 1798…, a: 'k3f9' } }
 // w = waarde (null = verwijderd), t = tijdstip, a = apparaat. De nieuwste wint, bij gelijke tijd het hoogste apparaat.
-export const VELDEN = ['gedaan', 'status', 'log', 'tips', 'eigen'];
+export const VELDEN = ['gedaan', 'status', 'log', 'tips', 'eigen', 'elektra'];
 const PLAT = ['gedaan', 'status'];
 
 const nieuwer = (x, y) => x.t > y.t || (x.t === y.t && (x.a > y.a || (x.a === y.a && JSON.stringify(x.w) > JSON.stringify(y.w))));
@@ -25,7 +25,7 @@ export const gelijk = (x, y) => {
 
 // Van lijst naar de vorm waar de schermen mee werken
 export function naarStand(kaart) {
-  const s = { gedaan: {}, status: {}, log: [], tips: [], eigen: [] };
+  const s = { gedaan: {}, status: {}, log: [], tips: [], eigen: [], elektra: [] };
   for (const [k, v] of Object.entries(kaart).sort((p, q) => p[1].t - q[1].t || (p[0] < q[0] ? -1 : 1))) {
     if (v.w === null) continue;
     const i = k.indexOf('/'), veld = k.slice(0, i), id = k.slice(i + 1);
@@ -49,6 +49,7 @@ export function leesKopie(ruw) {
   rij('log', (x) => tekst(x.tekst) && isDatum(x.datum) && { datum: x.datum, tekst: x.tekst, plant: typeof x.plant === 'string' ? x.plant : '' });
   rij('tips', (x) => tekst(x.tekst) && { tekst: x.tekst });
   rij('eigen', (x) => tekst(x.naam, 80) && { naam: x.naam, aantal: Number.isInteger(x.aantal) ? x.aantal : null, zone: typeof x.zone === 'string' ? x.zone : null, status: 'bevestigd', advies: [], ...(tekst(x.kamer, 60) ? { kamer: x.kamer } : {}) });
+  rij('elektra', (x) => tekst(x.soort, 20) && tekst(x.plek, 80) && { plek: x.plek, soort: x.soort, aantal: Number.isInteger(x.aantal) && x.aantal > 0 ? x.aantal : 1, groepen: (Array.isArray(x.groepen) ? x.groepen : []).filter((g) => tekst(g, 20)).slice(0, 4), notitie: tekst(x.notitie, 300) ? x.notitie : '' });
   return uit;
 }
 
