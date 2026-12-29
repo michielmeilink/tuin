@@ -49,7 +49,7 @@ export function leesKopie(ruw) {
   rij('log', (x) => tekst(x.tekst) && isDatum(x.datum) && { datum: x.datum, tekst: x.tekst, plant: typeof x.plant === 'string' ? x.plant : '' });
   rij('tips', (x) => tekst(x.tekst) && { tekst: x.tekst });
   rij('eigen', (x) => tekst(x.naam, 80) && { naam: x.naam, aantal: Number.isInteger(x.aantal) ? x.aantal : null, zone: typeof x.zone === 'string' ? x.zone : null, status: 'bevestigd', advies: [], ...(tekst(x.kamer, 60) ? { kamer: x.kamer } : {}) });
-  rij('elektra', (x) => tekst(x.soort, 20) && tekst(x.plek, 80) && { plek: x.plek, soort: x.soort, aantal: Number.isInteger(x.aantal) && x.aantal > 0 ? x.aantal : 1, groepen: (Array.isArray(x.groepen) ? x.groepen : []).filter((g) => tekst(g, 20)).slice(0, 4), notitie: tekst(x.notitie, 300) ? x.notitie : '' });
+  rij('elektra', (x) => tekst(x.soort, 20) && tekst(x.plek, 80) && { plek: x.plek, soort: x.soort, aantal: Number.isInteger(x.aantal) && x.aantal > 0 ? x.aantal : 1, groepen: (Array.isArray(x.groepen) ? x.groepen : []).filter((g) => tekst(g, 20)).slice(0, 4), notitie: tekst(x.notitie, 300) ? x.notitie : '', ...(Number.isFinite(x.x) && Number.isFinite(x.y) ? { x: x.x, y: x.y } : {}) });
   return uit;
 }
 

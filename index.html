@@ -8,6 +8,9 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f4f1">
 <title>Tuin</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icoon-192.png">
+<link rel="apple-touch-icon" href="icoon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..700&family=Spline+Sans+Mono:wght@400;500&display=swap">
@@ -18,14 +21,14 @@
 <div id="toneel"></div>
 <div id="tekens" aria-hidden="true" inert></div>
 <header id="kop" hidden></header>
-<div class="knoppen" id="knoppen" hidden><button id="huisknop" aria-label="Huis en elektra" title="Huis en elektra" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4ZM10 20v-6h4v6"/></svg></button><button id="kant">Voor</button><button id="boven">2D</button><button id="avond" aria-pressed="false" aria-label="Avond" title="Avond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></div>
+<div class="knoppen" id="knoppen" hidden><button id="kant">Voor</button><button id="boven">2D</button><button id="avond" aria-pressed="false" aria-label="Avond" title="Avond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></button></div>
 <section id="onder" aria-label="Kaarten" tabindex="-1" hidden>
 <div class="streepjes" id="streepjes" aria-hidden="true"></div>
 <div class="baan" id="kaarten"></div>
 <div class="tijd" id="tijd" hidden><div class="mono" id="maanden" aria-hidden="true"></div><input id="schuif" type="range" min="0" max="11.99" step="0.05" aria-label="Kies een maand"></div>
 </section>
 <main id="scherm" tabindex="-1"><p>Tuin laden…</p></main>
-<nav aria-label="Hoofdmenu" hidden><a href="#/">Tuin</a><a href="#/planten">Planten</a><a href="#/jaar">Jaar</a><a href="#/logboek">Logboek</a></nav>
+<nav aria-label="Hoofdmenu" hidden><a href="#/">Tuin</a><a href="#/huis" id="menuhuis" hidden>Huis</a><a href="#/planten">Planten</a><a href="#/jaar">Jaar</a><a href="#/logboek">Logboek</a></nav>
 <div id="melding" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>
