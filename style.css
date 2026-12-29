@@ -1,4 +1,6 @@
 /* Tuin: de 3D-tuin vult het scherm, de rest ligt er rustig overheen. */
+@font-face { font-family:"Schibsted Grotesk"; font-weight:400 700; font-display:swap; src:url(letters/schibsted-grotesk.woff2) format("woff2") }
+@font-face { font-family:"Spline Sans Mono"; font-weight:400 500; font-display:swap; src:url(letters/spline-sans-mono.woff2) format("woff2") }
 :root { --papier:#f3f4f1; --vlak:#fff; --inkt:#0f1114; --zacht:#5d656f; --lijn:#0f11141c; --accent:#d6f24b; --opaccent:#0f1114; --let:#a8340f; --rand:20px; --menu:58px; --kolom:440px; --veilig-boven:env(safe-area-inset-top,0px); --veilig-onder:env(safe-area-inset-bottom,0px) }
 body.avond { --papier:#0b0c0e; --vlak:#16181d; --inkt:#eceef2; --zacht:#98a2b0; --lijn:#eceef224; --let:#ff9d75; color-scheme:dark }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
